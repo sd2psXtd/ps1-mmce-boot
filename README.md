@@ -16,22 +16,17 @@ an sd2psXtd) and runs it. No disc, modchip or cheat cartridge is needed.
 ```
 BIOS memory card manager
   └─ FreePSXBoot exploit (card directory)
-       ├─ normal:    BIOS sector reads load the MMCE loader       (any card emulator)
-       └─ superfast: stage 2 loads it with MMCE bulk reads         (sd2psXtd)
+       └─ stage 2: loads the MMCE loader with MMCE bulk reads (command 0x42)
             └─ MMCE loader (ps1-exe-loader) at 0x801f1000
                  └─ opens BOOT.EXE through MMCE FS, restores the BIOS kernel, starts it
 ```
 
-Two image types are built for every console BIOS that FreePSXBoot supports:
-
-| Image | Loads the MMCE loader with | Use with |
-|---|---|---|
-| `normal` | Standard Sony sector reads (`0x52`, reload `0x88`) | Any memory card emulator, e.g. MiSTer |
-| `superfast` | Stage 2: MMCE bulk reads (`0x42`) at a calibrated reload, starting at `0x11` | sd2psXtd |
-
-The superfast stage 2 finds its header with standard reads, verifies each
-candidate reload by reading the header twice, and enters the loader through
-BIOS FlushCache. It shows its progress as full-screen colours (see
+One card image is built for every console BIOS that FreePSXBoot supports. The
+cards need an MMCE device with bulk reads (command `0x42`), such as sd2psXtd.
+Stage 2 finds its header with standard sector reads (`0x52`, reload `0x88`),
+picks the fastest reliable reload for the bulk read, starting at `0x11` and
+verifying each candidate by reading the header twice, and enters the loader
+through BIOS FlushCache. It shows its progress as full-screen colours (see
 `stage2/stage2.c`).
 
 ## Building
@@ -65,7 +60,6 @@ docker run --rm -v "$PWD/..:/work" ps1-mmce-boot-builder
 
 | CMake variable | Default | Meaning |
 |---|---|---|
-| `MMCE_BOOT_SD_MODE` | `superfast` | Image type placed in the sd2psx package |
 | `MMCE_BOOT_EXE` | — | Program to include as `BOOT.EXE` in the sd2psx package |
 | `LOADER_ROOT`, `SDK_ROOT` | `../ps1-exe-loader`, `../ps1-mmce` | Dependency checkouts |
 | `MIPS_PREFIX` | `mipsel-linux-gnu-` | Cross toolchain prefix |
@@ -74,8 +68,8 @@ docker run --rm -v "$PWD/..:/work" ps1-mmce-boot-builder
 
 Everything is written to `build/images/`:
 
-- `mmce-boot-<bios>-normal.mcd` and `mmce-boot-<bios>-superfast.mcd`: 128 KiB
-  slot-1 card images for each of the 22 supported BIOS versions.
+- `mmce-boot-<bios>.mcd`: a 128 KiB slot-1 card image for each of the 22
+  supported BIOS versions.
 - `IMAGES.md`: which BIOS version belongs to which console models.
 - `sd2psx-sd/`: ready-to-copy SD card contents for sd2psXtd. The images are
   numbered BootCard channels in `MemoryCards/PS1/BOOT/` with console names in

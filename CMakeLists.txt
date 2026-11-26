@@ -15,8 +15,6 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(LOADER_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../ps1-exe-loader" CACHE PATH "ps1-exe-loader checkout")
 set(SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../ps1-mmce" CACHE PATH "ps1-mmce checkout")
 set(MIPS_PREFIX "mipsel-linux-gnu-" CACHE STRING "MIPS cross tool prefix")
-set(MMCE_BOOT_SD_MODE "superfast" CACHE STRING "Image type in the sd2psx package (normal or superfast)")
-set_property(CACHE MMCE_BOOT_SD_MODE PROPERTY STRINGS normal superfast)
 set(MMCE_BOOT_EXE "" CACHE FILEPATH "Optional program to include as BOOT.EXE in the sd2psx package")
 foreach(path LOADER_ROOT SDK_ROOT)
     if(NOT EXISTS "${${path}}/CMakeLists.txt")
@@ -81,7 +79,7 @@ set(make_images "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/make_
     --builder $<TARGET_FILE:freepsxboot-builder>
     --builder-source "${CMAKE_CURRENT_SOURCE_DIR}/builder/builder.cc"
     --payload "${loader_dir}/mmce-loader.exe" --stage2 "${stage2_dir}/stage2.bin"
-    --layout "${layout_tool}" --out "${images}" --sd-mode ${MMCE_BOOT_SD_MODE})
+    --layout "${layout_tool}" --out "${images}")
 if(MMCE_BOOT_EXE)
     list(APPEND make_images --boot-exe "${MMCE_BOOT_EXE}")
 endif()

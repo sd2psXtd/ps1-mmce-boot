@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 """Generate the MMCE Boot card images and the sd2psx SD-card package.
 
-For every BIOS version the FreePSXBoot builder supports, two slot-1 cards are
-made from the payload (ps1-exe-loader's mmce-loader.exe, which boots BOOT.EXE
-from the MMCE device):
+For every BIOS version the FreePSXBoot builder supports, one slot-1 card,
+mmce-boot-<bios>.mcd, is made from the payload (ps1-exe-loader's
+mmce-loader.exe, which boots BOOT.EXE from the MMCE device). The FreePSXBoot
+exploit starts stage 2, which loads the payload with MMCE bulk reads
+(command 0x42) at a calibrated reload.
 
-  mmce-boot-<bios>-normal.mcd     standard Sony 0x52 sector reads at reload 0x88
-                                  (any memory card emulator, e.g. MiSTer)
-  mmce-boot-<bios>-superfast.mcd  stage 2 with MMCE bulk reads (command 0x42)
-                                  at a calibrated reload (sd2psXtd)
-
-The sd2psx package puts one image type as numbered BootCard channels into
+The sd2psx package puts the cards as numbered BootCard channels into
 MemoryCards/PS1/BOOT/, labelled with console models and regions.
 """
 import argparse
@@ -77,7 +74,7 @@ def write_sums(directory, files):
         for path in sorted(files)))
 
 
-def package_sd_card(out, images, labels, mode, boot_exe):
+def package_sd_card(out, images, labels, boot_exe):
     package = out / 'sd2psx-sd'
     shutil.rmtree(package, ignore_errors=True)
     cards = package / 'MemoryCards' / 'PS1' / 'BOOT'
@@ -99,8 +96,6 @@ def package_sd_card(out, images, labels, mode, boot_exe):
     config.read(cards / 'BootCard.ini')
     assert config.getint('Settings', 'MaxChannels') == len(config['ChannelName']) == len(order)
 
-    reads = ('standard 0x52 sector reads at reload 0x88' if mode == 'normal' else
-             'MMCE bulk reads (command 0x42), calibrated from reload 0x11 down to 0x88')
     readme = [
         '# MMCE Boot SD-card package', '',
         'Copy the contents of this folder to the root of the sd2psx SD card.',
@@ -109,7 +104,6 @@ def package_sd_card(out, images, labels, mode, boot_exe):
         'Select the channel for your console model, use memory card slot 1, enable the',
         'PS1 BootCard setting, then power on with the disc lid open and open the BIOS',
         'memory card manager.', '',
-        f'All channels use the `{mode}` image type: {reads}.',
         'For models with several revisions, try the early/middle/late channels.', '',
     ] + table
     (package / 'README.md').write_text('\n'.join(readme) + '\n')
@@ -125,7 +119,6 @@ def main():
     parser.add_argument('--stage2', type=Path, required=True, help='stage2.bin')
     parser.add_argument('--layout', type=Path, required=True, help="ps1-exe-loader's tools/loader_layout.py")
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--sd-mode', choices=('normal', 'superfast'), default='superfast')
     parser.add_argument('--boot-exe', type=Path, help='optional program to include as BOOT.EXE')
     args = parser.parse_args()
 
@@ -135,31 +128,24 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     for old in args.out.glob('mmce-boot-*.mcd'):
         old.unlink()
-    for mode in ('normal', 'superfast'):
-        command = [str(args.builder), '-all', '-slot', '1', '-in', str(args.payload),
-                   '-out', str(args.out / f'mmce-boot-$-{mode}.mcd')]
-        if mode == 'superfast':
-            command.insert(1, '-fastload')
-        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([str(args.builder), '-all', '-fastload', '-slot', '1', '-in', str(args.payload),
+                    '-out', str(args.out / 'mmce-boot-$.mcd')], check=True, stdout=subprocess.DEVNULL)
 
     count = verify_images.verify(args.out, args.payload, args.stage2)
     images = verify_images.images_in(args.out)
-    labels = console_labels(args.builder_source, images['normal'])
+    labels = console_labels(args.builder_source, images)
 
     manifest = [
         '# MMCE Boot card images', '',
         'Slot-1 FreePSXBoot cards that start the MMCE loader, which boots `BOOT.EXE`',
-        'from the SD root of the MMCE device. `normal` cards use standard sector reads',
-        '(any card emulator); `superfast` cards use MMCE bulk reads (sd2psXtd).', '',
-        '| BIOS | Consoles | Normal | Superfast |', '|---|---|---|---|',
-    ] + [f'| `{bios}` | {labels[bios]} | `{images["normal"][bios].name}` | `{images["superfast"][bios].name}` |'
-         for bios in sorted(images['normal'])]
+        'from the SD root of the MMCE device (MMCE bulk reads, e.g. sd2psXtd).', '',
+        '| BIOS | Consoles | Image |', '|---|---|---|',
+    ] + [f'| `{bios}` | {labels[bios]} | `{images[bios].name}` |' for bios in sorted(images)]
     (args.out / 'IMAGES.md').write_text('\n'.join(manifest) + '\n')
     write_sums(args.out, list(args.out.glob('mmce-boot-*.mcd')) + [args.out / 'IMAGES.md'])
 
-    channels = package_sd_card(args.out, images[args.sd_mode], labels, args.sd_mode, args.boot_exe)
-    print(f'{count} BIOS versions: {2 * count} images in {args.out}, '
-          f'{channels} {args.sd_mode} channels in {args.out / "sd2psx-sd"}')
+    channels = package_sd_card(args.out, images, labels, args.boot_exe)
+    print(f'{count} images in {args.out}, {channels} channels in {args.out / "sd2psx-sd"}')
 
 
 if __name__ == '__main__':

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Verify generated MMCE Boot card images against their inputs.
 
-Every card must be a mirrored 128 KiB image carrying the unmodified payload
-(the loader's program text): normal cards from frame 65 on, fast-load cards
-after stage 2 and the payload header frame. Both image types must cover the
-same BIOS versions, and all three regions.
+Every card must be a mirrored 128 KiB image carrying the unmodified stage 2
+from frame 65 on, then the payload header frame and the unmodified payload
+(the loader's program text). The cards must cover all three regions.
 """
 import argparse
 import re
@@ -16,7 +15,7 @@ CARD_SIZE = 128 * 1024
 FRAME = 128
 FIRST_FRAME = 65                      # frame 64 is the builder's dummy frame
 SIGNATURE = b'FREEPSXBOOT FASTLOAD PAYLOAD'
-NAME = re.compile(r'^mmce-boot-(\d\.\d-\d{4}-\d{2}-\d{2}-([AEI])-[0-9a-f]{8})-(normal|superfast)\.mcd$')
+NAME = re.compile(r'^mmce-boot-(\d\.\d-\d{4}-\d{2}-\d{2}-([AEI])-[0-9a-f]{8})\.mcd$')
 
 
 def payload_of(exe):
@@ -31,12 +30,12 @@ def payload_of(exe):
 
 
 def images_in(directory):
-    found = {'normal': {}, 'superfast': {}}
+    found = {}
     for path in sorted(directory.glob('mmce-boot-*.mcd')):
         match = NAME.fullmatch(path.name)
         if not match:
             raise SystemExit(f'unexpected image name: {path.name}')
-        found[match.group(3)][match.group(1)] = path
+        found[match.group(1)] = path
     return found
 
 
@@ -44,32 +43,25 @@ def verify(directory, payload_exe, stage2):
     pc, gp, sp, load, body = payload_of(payload_exe.read_bytes())
     stage2_image = stage2.read_bytes()
     images = images_in(directory)
-    normal, fast = images['normal'], images['superfast']
-    if not normal or normal.keys() != fast.keys():
-        raise SystemExit('normal and superfast images must cover the same BIOS versions')
-    regions = {bios.rsplit('-', 2)[1] for bios in normal}
+    regions = {bios.rsplit('-', 2)[1] for bios in images}
     if regions != {'A', 'E', 'I'}:
         raise SystemExit(f'missing regions: {sorted({"A", "E", "I"} - regions)}')
 
-    for mode, cards in images.items():
-        for bios, path in cards.items():
-            card = path.read_bytes()
-            if len(card) != CARD_SIZE or card[CARD_SIZE // 2:] != card[:CARD_SIZE // 2]:
-                raise SystemExit(f'{path.name}: not a mirrored 128 KiB card')
-            if mode == 'normal':
-                start = FIRST_FRAME * FRAME
-            else:
-                at = FIRST_FRAME * FRAME
-                if card[at:at + len(stage2_image)] != stage2_image:
-                    raise SystemExit(f'{path.name}: stage 2 differs from {stage2.name}')
-                config = card.index(SIGNATURE) - 20
-                fields = struct.unpack_from('<IIIII', card, config)
-                if config % FRAME or fields != (pc, gp, sp, load, (len(body) + FRAME - 1) // FRAME):
-                    raise SystemExit(f'{path.name}: payload header frame does not match the payload')
-                start = config + FRAME
-            if card[start:start + len(body)] != body:
-                raise SystemExit(f'{path.name}: payload differs from {payload_exe.name}')
-    return len(normal)
+    for bios, path in images.items():
+        card = path.read_bytes()
+        if len(card) != CARD_SIZE or card[CARD_SIZE // 2:] != card[:CARD_SIZE // 2]:
+            raise SystemExit(f'{path.name}: not a mirrored 128 KiB card')
+        at = FIRST_FRAME * FRAME
+        if card[at:at + len(stage2_image)] != stage2_image:
+            raise SystemExit(f'{path.name}: stage 2 differs from {stage2.name}')
+        config = card.index(SIGNATURE) - 20
+        fields = struct.unpack_from('<IIIII', card, config)
+        if config % FRAME or fields != (pc, gp, sp, load, (len(body) + FRAME - 1) // FRAME):
+            raise SystemExit(f'{path.name}: payload header frame does not match the payload')
+        start = config + FRAME
+        if card[start:start + len(body)] != body:
+            raise SystemExit(f'{path.name}: payload differs from {payload_exe.name}')
+    return len(images)
 
 
 def main():
@@ -79,7 +71,7 @@ def main():
     parser.add_argument('--stage2', type=Path, required=True, help='stage2.bin')
     args = parser.parse_args()
     count = verify(args.directory, args.payload, args.stage2)
-    print(f'Verified {count} BIOS versions x 2 image types')
+    print(f'Verified {count} images')
 
 
 if __name__ == '__main__':
