@@ -21,6 +21,9 @@ foreach(path LOADER_ROOT SDK_ROOT)
         message(FATAL_ERROR "${path} (${${path}}) is not a checkout; see README.md")
     endif()
 endforeach()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/require-1x.cmake")
+require_1x("${SDK_ROOT}" ps1_mmce ps1-mmce)
+require_1x("${LOADER_ROOT}" ps1_exe_loader ps1-exe-loader)
 
 # The loader's memory layout is the single source for every address used here.
 set(layout_tool "${LOADER_ROOT}/tools/loader_layout.py")

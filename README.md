@@ -39,6 +39,9 @@ ps1-exe-loader/    https://github.com/sd2psXtd/ps1-exe-loader
 ps1-mmce-boot/
 ```
 
+Both dependencies must be 1.x releases (ps1-mmce v1.0.0 or newer,
+ps1-exe-loader v1.0.0 or newer); the configure step checks their versions.
+
 Requirements: CMake 3.20+, Python 3, a host C++17 compiler and a MIPS cross GCC
 (`mipsel-linux-gnu-gcc`; set `-DMIPS_PREFIX=mipsel-none-elf-` for a bare-metal
 toolchain).
