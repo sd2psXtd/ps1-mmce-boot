@@ -6,8 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  # Dependency refs; the sibling repositories are private, so they are checked
-  # out with the SD2PSXTD_REPO_TOKEN secret (read access to both).
+  # Dependency refs (public repositories, checked out without credentials).
   PS1_MMCE_REF: v1.0.0
   PS1_EXE_LOADER_REF: v1.0.0
 
@@ -25,13 +24,11 @@ jobs:
         with:
           repository: sd2psXtd/ps1-mmce
           ref: ${{ env.PS1_MMCE_REF }}
-          token: ${{ secrets.SD2PSXTD_REPO_TOKEN }}
           path: ps1-mmce
       - uses: actions/checkout@v4
         with:
           repository: sd2psXtd/ps1-exe-loader
           ref: ${{ env.PS1_EXE_LOADER_REF }}
-          token: ${{ secrets.SD2PSXTD_REPO_TOKEN }}
           path: ps1-exe-loader
       - name: Build and test in Docker
         run: |
