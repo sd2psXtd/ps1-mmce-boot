@@ -7,8 +7,8 @@ on:
 
 env:
   # Dependency refs (public repositories, checked out without credentials).
-  PS1_MMCE_REF: v1.0.0
-  PS1_EXE_LOADER_REF: v1.0.0
+  PS1_MMCE_REF: v1.1.0
+  PS1_EXE_LOADER_REF: v1.1.0
 
 permissions:
   contents: write   # release assets on v* tags

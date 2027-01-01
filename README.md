@@ -18,7 +18,8 @@ BIOS memory card manager
   └─ FreePSXBoot exploit (card directory)
        └─ stage 2: loads the MMCE loader with MMCE bulk reads (command 0x42)
             └─ MMCE loader (ps1-exe-loader) at 0x801f1000
-                 └─ opens BOOT.EXE through MMCE FS, restores the BIOS kernel, starts it
+                 └─ finds the fastest safe rate, loads BOOT.EXE through MMCE FS,
+                    restores the BIOS kernel, starts it
 ```
 
 One card image is built for every console BIOS that FreePSXBoot supports. The

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ps1_mmce_boot VERSION 1.0.0 LANGUAGES C CXX)
+project(ps1_mmce_boot VERSION 1.1.0 LANGUAGES C CXX)
 
 # MMCE Boot: FreePSXBoot memory card images that start ps1-exe-loader, which
 # boots BOOT.EXE from the SD card of an MMCE device (e.g. sd2psXtd).
